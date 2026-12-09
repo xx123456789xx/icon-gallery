@@ -1,0 +1,201 @@
+{
+  "name": "CatPawPlayer 起步图库",
+  "version": 1,
+  "icons": [
+    {
+      "name": "AList",
+      "aliases": [
+        "alist"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/alist.svg"
+    },
+    {
+      "name": "Apple",
+      "aliases": [
+        "apple",
+        "苹果"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/apple.svg"
+    },
+    {
+      "name": "哔哩哔哩",
+      "aliases": [
+        "bilibili",
+        "哔哩哔哩",
+        "b站",
+        "哔哩"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/bilibili.svg"
+    },
+    {
+      "name": "豆瓣",
+      "aliases": [
+        "豆瓣",
+        "douban"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/douban.svg"
+    },
+    {
+      "name": "抖音",
+      "aliases": [
+        "抖音",
+        "douyin",
+        "tiktok"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/douyin.svg"
+    },
+    {
+      "name": "Dropbox",
+      "aliases": [
+        "dropbox"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/dropbox.svg"
+    },
+    {
+      "name": "Emby",
+      "aliases": [
+        "emby"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/emby.svg"
+    },
+    {
+      "name": "File Browser",
+      "aliases": [
+        "filebrowser"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/filebrowser.svg"
+    },
+    {
+      "name": "GitHub",
+      "aliases": [
+        "github"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/github.svg"
+    },
+    {
+      "name": "Google Drive",
+      "aliases": [
+        "googledrive",
+        "google drive",
+        "谷歌云盘"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/googledrive.svg"
+    },
+    {
+      "name": "IMDb",
+      "aliases": [
+        "imdb"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/imdb.svg"
+    },
+    {
+      "name": "Jellyfin",
+      "aliases": [
+        "jellyfin"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/jellyfin.svg"
+    },
+    {
+      "name": "Kodi",
+      "aliases": [
+        "kodi"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/kodi.svg"
+    },
+    {
+      "name": "网易云音乐",
+      "aliases": [
+        "网易云",
+        "neteasecloudmusic",
+        "网易"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/neteasemusic.svg"
+    },
+    {
+      "name": "Netflix",
+      "aliases": [
+        "netflix",
+        "奈飞"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/netflix.svg"
+    },
+    {
+      "name": "Plex",
+      "aliases": [
+        "plex"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/plex.svg"
+    },
+    {
+      "name": "qBittorrent",
+      "aliases": [
+        "qbittorrent",
+        "qb"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/qbittorrent.svg"
+    },
+    {
+      "name": "Spotify",
+      "aliases": [
+        "spotify"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/spotify.svg"
+    },
+    {
+      "name": "Telegram",
+      "aliases": [
+        "telegram",
+        "tg",
+        "电报",
+        "纸飞机"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/telegram.svg"
+    },
+    {
+      "name": "TMDB",
+      "aliases": [
+        "tmdb",
+        "themoviedatabase"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/tmdb.svg"
+    },
+    {
+      "name": "Trakt",
+      "aliases": [
+        "trakt"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/trakt.svg"
+    },
+    {
+      "name": "VLC",
+      "aliases": [
+        "vlc"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/vlc.svg"
+    },
+    {
+      "name": "微博",
+      "aliases": [
+        "微博",
+        "weibo"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/weibo.svg"
+    },
+    {
+      "name": "YouTube",
+      "aliases": [
+        "youtube",
+        "油管"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/youtube.svg"
+    },
+    {
+      "name": "知乎",
+      "aliases": [
+        "知乎",
+        "zhihu"
+      ],
+      "url": "https://raw.githubusercontent.com/xx123456789xx/icon-gallery/main/svg/zhihu.svg"
+    }
+  ]
+}
