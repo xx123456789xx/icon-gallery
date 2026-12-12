@@ -1,0 +1,26 @@
+{
+  "name": "公开弹幕源",
+  "version": 1,
+  "sources": [
+    {
+      "name": "麦当劳",
+      "url": "https://logvar.saodu.wang:9999/87654321/api/v2"
+    },
+    {
+      "name": "稳健",
+      "url": "https://dandan.wenjian.de/wenjian"
+    },
+    {
+      "name": "炊烟袅袅",
+      "url": "https://danmu.cynn.top/cynnsq"
+    },
+    {
+      "name": "瞬影",
+      "url": "https://dm.syemby.com/shunyingdm"
+    },
+    {
+      "name": "乔蒂深",
+      "url": "https://logvardm.278612356.xyz/steven"
+    }
+  ]
+}
