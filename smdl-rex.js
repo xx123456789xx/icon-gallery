@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.38",
+  version: "1.3.39",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3206,7 +3206,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.38；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.39；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4590,15 +4590,30 @@ async function smdlDetailResources(settings, params) {
   } else {
     /* 无定时器：第一条解析成功就组装返回（带上此刻已完成的），
        挂起的那条不等；全失败才等全部完成报原因 */
-    await new Promise(function (resolve) {
-      var pending = parseStates.length;
-      parseStates.forEach(function (st) {
-        st.tracked.then(function () {
-          if (st.result && st.result.resources && st.result.resources.length) resolve();
-          else if (--pending === 0) resolve();
-        });
+    /* v1.3.39 等每个网盘至少出一条成功再返回，避免先回来的
+       网盘把另一个顶掉（夸克/百度一会儿一变）。无定时器用
+       TG搜接口往返当延时轮询，最多等约 6 轮，挂起的不等死。 */
+    var pansWanted = {};
+    tried.forEach(function (c) { if (panCookieFor(settings, c.link.pan)) pansWanted[c.link.pan] = 1; });
+    var panOfState = parseStates.map(function (st, i) { return tried[i] ? tried[i].link.pan : ""; });
+    function pansSatisfied() {
+      var got = {};
+      parseStates.forEach(function (st, i) {
+        if (st.done && st.result && st.result.resources && st.result.resources.length) got[panOfState[i]] = 1;
       });
-    });
+      return Object.keys(pansWanted).every(function (pan) {
+        if (got[pan]) return true;
+        /* 该网盘全部候选都已结束（全失败）也算满足 */
+        return parseStates.every(function (st, i) { return panOfState[i] !== pan || st.done; });
+      });
+    }
+    for (var round = 0; round < 6 && !pansSatisfied(); round++) {
+      await smdlYieldTurns(30);
+      if (pansSatisfied()) break;
+      try {
+        await Widget.http.get("https://tgsou.lmentor.dpdns.org/?channelUsername=baidyunpan&keyword=ping", { headers: {} });
+      } catch (e) {}
+    }
     await smdlYieldTurns(20);
     results = parseStates.filter(function (st) { return st.done; })
       .map(function (st) { return st.result; });
