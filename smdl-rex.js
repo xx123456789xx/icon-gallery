@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.40",
+  version: "1.3.41",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3206,7 +3206,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.40；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.41；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4592,7 +4592,7 @@ async function smdlDetailResources(settings, params) {
        挂起的那条不等；全失败才等全部完成报原因 */
     /* v1.3.39 等每个网盘至少出一条成功再返回，避免先回来的
        网盘把另一个顶掉（夸克/百度一会儿一变）。无定时器用
-       TG搜接口往返当延时轮询，最多等约 20 轮，挂起的不等死。 */
+       TG搜接口往返当延时轮询，最多等约 60 轮，挂起的不等死。 */
     var pansWanted = {};
     tried.forEach(function (c) { if (panCookieFor(settings, c.link.pan)) pansWanted[c.link.pan] = 1; });
     var panOfState = parseStates.map(function (st, i) { return tried[i] ? tried[i].link.pan : ""; });
@@ -4607,11 +4607,12 @@ async function smdlDetailResources(settings, params) {
         return parseStates.every(function (st, i) { return panOfState[i] !== pan || st.done; });
       });
     }
-    for (var round = 0; round < 20 && !pansSatisfied(); round++) {
+    var waitRounds = 0;
+    for (var round = 0; round < 60 && !pansSatisfied(); round++) { waitRounds = round + 1;
       await smdlYieldTurns(30);
       if (pansSatisfied()) break;
       try {
-        await Widget.http.get("https://tgsou.lmentor.dpdns.org/?channelUsername=baidyunpan&keyword=ping", { headers: {} });
+        await Widget.http.get("https://tgsou.lmentor.dpdns.org/?channelUsername=baidyunpan&keyword=ping" + round + "x", { headers: {} });
       } catch (e) {}
     }
     await smdlYieldTurns(20);
@@ -4626,7 +4627,13 @@ async function smdlDetailResources(settings, params) {
   });
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
-  if (resources.length) return smdlWithVideoURL(resources);
+  if (resources.length) {
+    resources[0].description = "聚合诊断 v1.3.41：等了" + waitRounds + "轮，候选网盘=" +
+      Object.keys(pansWanted).join(",") + "，已完成解析=" +
+      parseStates.filter(function (st) { return st.done; }).length + "/" + parseStates.length +
+      "\n" + (resources[0].description || "");
+    return smdlWithVideoURL(resources);
+  }
   if (failCodes.length > 1) {
     return [smdlNoticeResource(
       "SMDL 试了" + failCodes.length + "条都没出线：" + failCodes.join("；").slice(0, 60),
