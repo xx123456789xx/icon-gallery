@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.41",
+  version: "1.3.42",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3206,7 +3206,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.41；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.42；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -3719,6 +3719,19 @@ function smdlWithTimeout(promise, ms, label) {
 }
 
 /* 让出几轮微任务：等已经快速返回的并行任务把完成标记打上 */
+
+/* v1.3.42 真等待：Rex 无 setTimeout，smdlYieldTurns 只是微任务
+   不耗真实时间，木偶/玩偶还没返回就被丢掉。用 TG搜接口往返
+   当延时轮询，等 states 全部 done 或轮数用完。 */
+async function smdlWaitStates(states, maxRounds) {
+  for (var r = 0; r < (maxRounds || 30); r++) {
+    if (states.every(function (st) { return st.done; })) return r;
+    try {
+      await Widget.http.get("https://tgsou.lmentor.dpdns.org/?channelUsername=baidyunpan&keyword=wait" + r + "x" + states.length, { headers: {} });
+    } catch (e) {}
+  }
+  return maxRounds || 30;
+}
 async function smdlYieldTurns(n) {
   for (var i = 0; i < (n || 10); i++) await Promise.resolve();
 }
@@ -4424,7 +4437,7 @@ async function smdlDetailResources(settings, params) {
   var tgState = await siteStates[0].tracked;
   var settled;
   if (tgState.items.length) {
-    await smdlYieldTurns(20);
+    await smdlWaitStates(siteStates, 30);
     settled = siteStates.filter(function (st) { return st.done; });
   } else {
     settled = await Promise.all(siteStates.map(function (st) { return st.tracked; }));
@@ -4474,7 +4487,7 @@ async function smdlDetailResources(settings, params) {
   tgCollect.forEach(function (st) { addCandidates(st.entry); });
   var otherCollect = collectStates.filter(function (st) { return st.siteName !== "TG"; });
   if (candidates.length) {
-    await smdlYieldTurns(20);
+    await smdlWaitStates(otherCollect, 30);
     otherCollect.forEach(function (st) { if (st.done) addCandidates(st.entry); });
   } else {
     await Promise.all(otherCollect.map(function (st) { return st.tracked; }));
@@ -4628,7 +4641,7 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.41：等了" + waitRounds + "轮，候选网盘=" +
+    resources[0].description = "聚合诊断 v1.3.42：等了" + waitRounds + "轮，候选网盘=" +
       Object.keys(pansWanted).join(",") + "，已完成解析=" +
       parseStates.filter(function (st) { return st.done; }).length + "/" + parseStates.length +
       "\n" + (resources[0].description || "");
