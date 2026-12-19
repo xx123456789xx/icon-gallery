@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.45",
+  version: "1.3.46",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -656,10 +656,18 @@ function smdlNormalizeBase(url, fallback) {
 function smdlSaveSettings(params) {
   if (!params || typeof params !== "object") return;
   var keys = ["qualityLabel", "manualDomain", "customCmsApi", "defaultSite", "aggregateSearch", "prefetchCount", "quarkCookie", "baiduCookie", "pan115Cookie", "transferMode", "tgChannels", "tgsouServer"];
+  /* v1.3.46 合并保存：旧版整包覆盖，详情页 params 带空字符串
+     默认值时会把已填的 Cookie 冲成空。空值不覆盖已有存档。 */
   var picked = {};
+  try {
+    if (typeof Widget !== "undefined" && Widget.storage && typeof Widget.storage.get === "function") {
+      var raw0 = Widget.storage.get(SMDL_SETTINGS_KEY);
+      if (raw0) picked = typeof raw0 === "string" ? JSON.parse(raw0) : raw0;
+    }
+  } catch (e) { picked = {}; }
   var has = false;
   for (var i = 0; i < keys.length; i++) {
-    if (params[keys[i]] != null) {
+    if (params[keys[i]] != null && smdlStr(params[keys[i]]).trim() !== "") {
       picked[keys[i]] = smdlStr(params[keys[i]]);
       has = true;
     }
@@ -699,7 +707,7 @@ function smdlSettings(params) {
   if (params && typeof params === "object") {
     var keys = ["qualityLabel", "manualDomain", "customCmsApi", "defaultSite", "aggregateSearch", "prefetchCount", "quarkCookie", "baiduCookie", "pan115Cookie", "transferMode", "tgChannels", "tgsouServer"];
     for (var i = 0; i < keys.length; i++) {
-      if (params[keys[i]] != null) s[keys[i]] = smdlStr(params[keys[i]]);
+      if (params[keys[i]] != null && smdlStr(params[keys[i]]).trim() !== "") s[keys[i]] = smdlStr(params[keys[i]]);
     }
   }
   return s;
@@ -3222,7 +3230,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.45；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.46；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4672,7 +4680,7 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.45：站点=" +
+    resources[0].description = "聚合诊断 v1.3.46：站点=" +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",") +
       "；等了" + waitRounds + "轮，候选网盘=" +
