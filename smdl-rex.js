@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.49",
+  version: "1.3.50",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -2194,8 +2194,14 @@ function panNormalizeUrl(url) {
 function quarkOriginalResources(url, headers, fileName) {
   /* v1.3.49 探活实锤：夸克 CDN 裸链 206、带 Referer/UA/Cookie
      全头 412。原画只给裸链，不带 customHeaders。 */
-  var u = panFileFragmentUrl(panNormalizeUrl(url), fileName, "");
-  return [{ name: "夸克原画", url: u, videoURL: u, playerType: "app" }];
+  var base = panNormalizeUrl(url);
+  var u = panFileFragmentUrl(base, fileName, "");
+  return [
+    { name: "夸克原画", url: u, videoURL: u, playerType: "app" },
+    { name: "夸克原画·无片段", url: base, videoURL: base, playerType: "app" },
+    { name: "夸克原画·仅UA", url: u, videoURL: u, playerType: "app",
+      customHeaders: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1" } },
+  ];
 }
 function baiduOriginalResources(url, headers, fileName) {
   return panOriginalResources("百度原画", url, headers, fileName);
@@ -3250,7 +3256,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.49；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.50；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4700,7 +4706,7 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.48：站点=" +
+    resources[0].description = "聚合诊断 v1.3.50：站点=" +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",") +
       "；等了" + waitRounds + "轮，候选网盘=" +
