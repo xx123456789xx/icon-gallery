@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.42",
+  version: "1.3.43",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -1866,27 +1866,41 @@ async function panSiteFetch(siteKey, bases, path) {
   }
   var lastErr = null;
   var cfBlocked = false;
-  for (var i = 0; i < order.length; i++) {
-    for (var j = 0; j < paths.length; j++) {
-      try {
-        var resp = await Widget.http.get(order[i] + paths[j], {
-          headers: Object.assign({}, PAN_SITE_HEADERS, { Referer: order[i] + "/" }),
-        });
+  /* v1.3.43 域名并行竞速：旧版 bases×paths 全串行，木偶最坏
+     18 个、玩偶 27 个请求排队，等待轮数耗完还没试到活域名。
+     改为每条路径所有域名并行，先回有效页面的胜出。 */
+  for (var j = 0; j < paths.length; j++) {
+    var attempt = function (base) {
+      return Widget.http.get(base + paths[j], {
+        headers: Object.assign({}, PAN_SITE_HEADERS, { Referer: base + "/" }),
+      }).then(function (resp) {
         var html = smdlStr(smdlParseData(resp));
         if (/just a moment|attention required|cloudflare/i.test(html) && html.length < 20000) {
           cfBlocked = true;
-          lastErr = new Error("被站点防护拦截（Cloudflare）");
-          continue;
+          throw new Error("被站点防护拦截（Cloudflare）");
         }
         if (html && /module-(item|search-item|row-info)|page-title|voddetail\/|vod\/detail\/id\//.test(html)) {
-          panBaseCache[siteKey] = order[i];
-          return { base: order[i], html: html };
+          return { base: base, html: html };
         }
-        lastErr = new Error("页面无内容");
-      } catch (e) {
-        lastErr = e;
-        if (/403/.test(smdlStr(e && e.message))) cfBlocked = true;
-      }
+        throw new Error("页面无内容");
+      });
+    };
+    var raced = await new Promise(function (resolve) {
+      var pending = order.length;
+      var settled = false;
+      order.forEach(function (base) {
+        attempt(base).then(function (r) {
+          if (!settled) { settled = true; resolve(r); }
+        }, function (e) {
+          lastErr = e;
+          if (/403/.test(smdlStr(e && e.message))) cfBlocked = true;
+          if (--pending === 0 && !settled) { settled = true; resolve(null); }
+        });
+      });
+    });
+    if (raced) {
+      panBaseCache[siteKey] = raced.base;
+      return raced;
     }
   }
   throw new Error(
@@ -3206,7 +3220,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.42；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.43；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4347,7 +4361,6 @@ function smdlPickPanFile(files, episode) {
     var pats = [
       new RegExp("[Ee][Pp]?0*" + ep + "(?![0-9])"),
       new RegExp("第0*" + ep + "[集话話]"),
-      new RegExp("(?<![0-9])0*" + ep + "(?![0-9])"),
     ];
     for (var p = 0; p < pats.length; p++) {
       var matched = files.filter(function (f) { return pats[p].test(smdlStr(f.name)); });
@@ -4447,6 +4460,15 @@ async function smdlDetailResources(settings, params) {
   var siteNotes = [];
   function addCandidates(entry) {
     if (!entry) return;
+    /* v1.3.43 标题过滤：搜索页回无关条目（首页/热门）时丢弃，
+       片名字符命中率不足六成不进候选，避免匹配不上还占名额 */
+    var it0 = smdlStr(entry.item.title).replace(/\s+/g, "");
+    var t0 = smdlStr(title).replace(/\s+/g, "");
+    if (t0 && it0.indexOf(t0) < 0) {
+      var hit0 = 0;
+      for (var hi = 0; hi < t0.length; hi++) if (it0.indexOf(t0[hi]) >= 0) hit0++;
+      if (hit0 / t0.length < 0.6) return;
+    }
     entry.links.forEach(function (link) {
       if (["quark", "baidu", "115"].indexOf(link.pan) < 0) return;
       var key = panShareKey(link.pan, link.url);
@@ -4465,7 +4487,7 @@ async function smdlDetailResources(settings, params) {
   var collectStates = [];
   settled.forEach(function (site) {
     if (site.error) { siteNotes.push(site.name + "：" + site.error.slice(0, 50)); return; }
-    var top = site.name === "TG" ? site.items : site.items.slice(0, 2);
+    var top = site.name === "TG" ? site.items : site.items.slice(0, 4);
     top.forEach(function (item) {
       var state = { siteName: site.name, done: false, entry: null };
       state.tracked = smdlWithTimeout(smdlItemPanLinks(item), 2500, site.name + "详情")
@@ -4641,7 +4663,10 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.42：等了" + waitRounds + "轮，候选网盘=" +
+    resources[0].description = "聚合诊断 v1.3.43：站点=" +
+      siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
+      "；候选=" + candidates.map(function (c) { return c.source + c.link.name; }).join(",") +
+      "；等了" + waitRounds + "轮，候选网盘=" +
       Object.keys(pansWanted).join(",") + "，已完成解析=" +
       parseStates.filter(function (st) { return st.done; }).length + "/" + parseStates.length +
       "\n" + (resources[0].description || "");
