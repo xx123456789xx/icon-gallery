@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.64",
+  version: "1.3.65",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -2579,6 +2579,8 @@ async function quarkPlay(settings, payload) {
 /* ---------------- 百度驱动 ---------------- */
 
 var BAIDU_API = "https://pan.baidu.com";
+/* v1.3.65 百度解析阶段标记（百度候选串行，单值即当前卡点） */
+var smdlBaiduStage = "";
 var BAIDU_CHANNEL = "chunlei";
 var BAIDU_APP_ID = "250528";
 var BAIDU_VIEW_MODE = "1";
@@ -3241,10 +3243,12 @@ async function baiduProbeOne(dlink, form) {
 }
 async function baiduProbeDlink(dlink, cookie, bdclnd) {
   var forms = baiduProbeForms(cookie, bdclnd);
-  var results = [];
-  for (var i = 0; i < forms.length; i++) {
-    results.push(await baiduProbeOne(dlink, forms[i]));
-  }
+  /* v1.3.65 四形态并行探活：旧版串行逐形态跟重定向，百度解析
+     本就多步，串行探活常把整条百度候选拖过聚合等待窗口，
+     结果百度线被静默丢弃（2026-12-20《嫁金钗》实证）。 */
+  var results = await Promise.all(forms.map(function (f) {
+    return baiduProbeOne(dlink, f);
+  }));
   /* 最完整成功形态优先：全头 > UA+Referer > UA > 裸 */
   var best = null;
   for (var j = results.length - 1; j >= 0; j--) {
@@ -3294,6 +3298,7 @@ function baiduAttachSmallFile(files, file) {
   return file;
 }
 async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
+  smdlBaiduStage = "DLNA取链";
   var dlnaRes = await baiduDlnaDlink(cookie, payload, bdclnd);
   var dlink = dlnaRes.dlink;
   var dlnaDiag = (share && share._verifyDiag ? share._verifyDiag + "；" : "") +
@@ -3301,6 +3306,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   /* 四形态探活原始 dlink，播放头/播放地址按最完整成功形态：
      全头通带全头，裸拉通主线不带头；均未通退回全头+原始dlink */
   var probe = null;
+  smdlBaiduStage = "探活";
   try { probe = await baiduProbeDlink(dlink, cookie, bdclnd); } catch (e) {}
   if (!probe) {
     var forms = baiduProbeForms(cookie, bdclnd);
@@ -3322,7 +3328,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.64；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.65；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -3429,6 +3435,7 @@ function baiduShortDiag(diag) {
 async function baiduPlay(settings, payload) {
   var cookie = panCookieFor(settings, "baidu");
   if (!cookie) throw new Error("请先在模块全局参数里填百度 Cookie");
+  smdlBaiduStage = "verify";
   var share = { surl: payload.surl, shorturl: payload.surl && payload.surl.charAt(0) === "1" ? payload.surl.slice(1) : payload.surl, pwd: payload.pwd || "", url: "https://pan.baidu.com/s/" + payload.surl };
   var bdclnd = await baiduRandsk(cookie, share).catch(function () { return ""; });
   if (!bdclnd && payload.seckey) bdclnd = smdlStr(payload.seckey);
@@ -4662,10 +4669,11 @@ async function smdlDetailResources(settings, params) {
         ),
       });
     }
-    var startPlay = function () { return panShareFiles(settings, c.link).then(function (files) {
+    var startPlay = function () { c.stage = "列目录"; return panShareFiles(settings, c.link).then(function (files) {
       var file = smdlPickPanFile(files, episode);
       if (!file) throw new Error("分享里没视频文件");
       baiduAttachSmallFile(files, file);
+      c.stage = "取链";
       return panPlay(settings, file).then(function (res) {
         return (res || []).map(function (r) {
           var out = {
@@ -4771,8 +4779,33 @@ async function smdlDetailResources(settings, params) {
   });
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
+  /* v1.3.65 未回网盘明说：等待窗口内没解析完的候选旧版被静默
+     丢弃，汇总只报已回的失败数，用户看成「百度没搜到」。 */
+  var pendingByPan = {};
+  parseStates.forEach(function (st, i) {
+    if (!st.done && tried[i]) {
+      var pn = tried[i].link.name;
+      pendingByPan[pn] = (pendingByPan[pn] || 0) + 1;
+    }
+  });
+  var pendingStage = "";
+  parseStates.forEach(function (st, i) {
+    if (!pendingStage && !st.done && tried[i] && tried[i].stage) {
+      pendingStage = tried[i].link.name + "卡在" +
+        (tried[i].link.pan === "baidu" && smdlBaiduStage ? smdlBaiduStage : tried[i].stage);
+    }
+  });
+  var pendingNote = Object.keys(pendingByPan).map(function (pn) {
+    return pn + "×" + pendingByPan[pn] + "未回";
+  }).join(",") + (pendingStage ? "（" + pendingStage + "）" : "");
+  var candByPan = {};
+  candidates.forEach(function (c) { candByPan[c.link.name] = (candByPan[c.link.name] || 0) + 1; });
+  var diagHead = "聚合诊断 v1.3.65：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
+    "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") +
+    "；候选" + Object.keys(candByPan).map(function (pn) { return pn + candByPan[pn]; }).join("/") +
+    (pendingNote ? "；" + pendingNote : "") + "；站点=";
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.64：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") + "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") + "；站点=" +
+    resources[0].description = diagHead +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 300) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",") +
       "；等了" + waitRounds + "轮，候选网盘=" +
@@ -4781,12 +4814,12 @@ async function smdlDetailResources(settings, params) {
       "\n" + (resources[0].description || "");
     return smdlWithVideoURL(resources);
   }
-  if (failCodes.length > 1) {
-    var siteDiag = "聚合诊断 v1.3.64：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") + "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") + "；站点=" +
+  if (failCodes.length > 1 || pendingNote) {
+    var siteDiag = diagHead +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 300) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",");
     return [smdlNoticeResource(
-      "SMDL 试了" + failCodes.length + "条都没出线：" + failCodes.join("；").slice(0, 60),
+      "SMDL 已回" + failCodes.length + "条没出线" + (pendingNote ? "，" + pendingNote : "") + "：" + failCodes.join("；").slice(0, 60),
       siteDiag + "\n" + failCodes.join("\n") + "\n" + title,
       tried.length ? tried[0].link.url : ""
     )].concat(notices.slice(0, 2));
