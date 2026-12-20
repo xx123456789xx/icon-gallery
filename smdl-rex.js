@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.61",
+  version: "1.3.62",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -1889,23 +1889,48 @@ async function panSiteFetch(siteKey, bases, path) {
   }
   var lastErr = null;
   var cfBlocked = false;
-  /* v1.3.43 域名并行竞速：旧版 bases×paths 全串行，木偶最坏
-     18 个、玩偶 27 个请求排队，等待轮数耗完还没试到活域名。
-     改为每条路径所有域名并行，先回有效页面的胜出。 */
+  /* v1.3.62 逐域名诊断 + 提速：旧版只留最后一个错误、诊断又截
+     30 字，截图看不出哪个域名 403/超时；且每条路径都串行跑
+     一遍 corsproxy 兜底（3 路径 x 直连25轮+代理25轮），慢的
+     大头在这。新版记录每个域名结果码拼进错误首行；CF 已拦
+     时不再换路径重试（同域名换路径照样拦）；代理兜底只在
+     全部路径直连失败后跑一次。 */
+  var baseStat = {};
+  function hostOf(base) { return base.replace(/^https?:\/\//, ""); }
+  function statLine() {
+    return order.map(function (b) {
+      return hostOf(b) + ":" + (baseStat[b] || "未回");
+    }).join(" ");
+  }
+  function codeOf(e) {
+    var m = smdlStr(e && e.message);
+    if (/403/.test(m)) return "403";
+    if (/Cloudflare|防护/.test(m)) return "CF拦";
+    if (/页面无内容|代理页无内容/.test(m)) return "无内容";
+    var code = /\b(4\d\d|5\d\d)\b/.exec(m);
+    if (code) return code[1];
+    return m ? m.slice(0, 12) : "错";
+  }
   for (var j = 0; j < paths.length; j++) {
     var attempt = function (base) {
       return Widget.http.get(base + paths[j], {
         headers: Object.assign({}, PAN_SITE_HEADERS, { Referer: base + "/" }),
       }).then(function (resp) {
         var html = smdlStr(smdlParseData(resp));
-        if (/just a moment|attention required|cloudflare/i.test(html) && html.length < 20000) {
+        if (/just a moment|attention required/i.test(html) && html.length < 20000) {
           cfBlocked = true;
+          baseStat[base] = "CF拦";
           throw new Error("被站点防护拦截（Cloudflare）");
         }
         if (html && /module-(item|search-item|row-info)|page-title|voddetail\/|vod\/detail\/id\//.test(html)) {
+          baseStat[base] = "OK";
           return { base: base, html: html };
         }
+        baseStat[base] = "无内容" + (html ? html.length : 0);
         throw new Error("页面无内容");
+      }, function (e) {
+        baseStat[base] = codeOf(e);
+        throw e;
       });
     };
     var racedRaw = new Promise(function (resolve) {
@@ -1922,43 +1947,48 @@ async function panSiteFetch(siteKey, bases, path) {
       });
     });
     var raced = await smdlRaceWait(racedRaw, 25).catch(function () { return null; });
-    if (raced && raced.timeout) raced = null;
+    if (raced && raced.timeout) {
+      order.forEach(function (b) { if (!baseStat[b]) baseStat[b] = "超时"; });
+      raced = null;
+    }
     if (raced) {
       panBaseCache[siteKey] = raced.base;
       return raced;
     }
-    /* v1.3.47 直连全被防护拦时走公共代理兜底（corsproxy.link） */
-    var proxyBases = order.slice(0, 2);
-    var proxyRaw = new Promise(function (resolve) {
-      var pending = proxyBases.length;
-      var settled = false;
-      proxyBases.forEach(function (base) {
-        Widget.http.get(
-          "https://corsproxy.link/?url=" + encodeURIComponent(base + paths[j]),
-          { headers: PAN_SITE_HEADERS }
-        ).then(function (presp) {
-          var phtml = smdlStr(smdlParseData(presp));
-          if (phtml && /module-(item|search-item|row-info)|page-title|voddetail\/|vod\/detail\/id\//.test(phtml)) {
-            if (!settled) { settled = true; resolve({ base: base, html: phtml }); }
-            return;
-          }
-          throw new Error("代理页无内容");
-        }).catch(function (e) {
-          lastErr = e;
-          if (--pending === 0 && !settled) { settled = true; resolve(null); }
-        });
+    if (cfBlocked) break;
+  }
+  /* 代理兜底只跑一次（首条路径、前两个域名） */
+  var proxyBases = order.slice(0, 2);
+  var proxyRaw = new Promise(function (resolve) {
+    var pending = proxyBases.length;
+    var settled = false;
+    proxyBases.forEach(function (base) {
+      Widget.http.get(
+        "https://corsproxy.link/?url=" + encodeURIComponent(base + paths[0]),
+        { headers: PAN_SITE_HEADERS }
+      ).then(function (presp) {
+        var phtml = smdlStr(smdlParseData(presp));
+        if (phtml && /module-(item|search-item|row-info)|page-title|voddetail\/|vod\/detail\/id\//.test(phtml)) {
+          if (!settled) { settled = true; resolve({ base: base, html: phtml }); }
+          return;
+        }
+        throw new Error("代理页无内容");
+      }).catch(function (e) {
+        lastErr = e;
+        baseStat[base] = (baseStat[base] || "") + "/代理" + codeOf(e);
+        if (--pending === 0 && !settled) { settled = true; resolve(null); }
       });
     });
-    var proxyRaced = await smdlRaceWait(proxyRaw, 25).catch(function () { return null; });
-    if (proxyRaced && proxyRaced.timeout) proxyRaced = null;
-    if (proxyRaced) {
-      panBaseCache[siteKey] = proxyRaced.base;
-      return proxyRaced;
-    }
+  });
+  var proxyRaced = await smdlRaceWait(proxyRaw, 25).catch(function () { return null; });
+  if (proxyRaced && proxyRaced.timeout) proxyRaced = null;
+  if (proxyRaced) {
+    panBaseCache[siteKey] = proxyRaced.base;
+    return proxyRaced;
   }
   throw new Error(
-    (siteKey === "muou" ? "木偶" : "玩偶") +
-      (cfBlocked ? "站点被防护拦截/域名打不开" : "站点域名都打不开（可能域名已换）") +
+    "[" + statLine() + "] " +
+      (cfBlocked ? "被防护拦" : "域名都打不开") +
       "：" + (lastErr ? lastErr.message : "")
   );
 }
@@ -3291,7 +3321,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.61；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.62；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4741,8 +4771,8 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.61：站点=" +
-      siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
+    resources[0].description = "聚合诊断 v1.3.62：站点=" +
+      siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 300) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",") +
       "；等了" + waitRounds + "轮，候选网盘=" +
       Object.keys(pansWanted).join(",") + "，已完成解析=" +
@@ -4751,8 +4781,8 @@ async function smdlDetailResources(settings, params) {
     return smdlWithVideoURL(resources);
   }
   if (failCodes.length > 1) {
-    var siteDiag = "聚合诊断 v1.3.61：站点=" +
-      siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
+    var siteDiag = "聚合诊断 v1.3.62：站点=" +
+      siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 300) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",");
     return [smdlNoticeResource(
       "SMDL 试了" + failCodes.length + "条都没出线：" + failCodes.join("；").slice(0, 60),
