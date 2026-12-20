@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.57",
+  version: "1.3.58",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3262,7 +3262,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.57；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.58；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4517,7 +4517,7 @@ async function smdlDetailResources(settings, params) {
     var wantYear = parseInt(params.year || params.releaseYear || "", 10) ||
       parseInt(smdlStr(params.releaseDate || params.airDate).slice(0, 4), 10) || 0;
     var yearM = /\((\d{4})\)/.exec(it0);
-    if (wantYear && yearM && Math.abs(parseInt(yearM[1], 10) - wantYear) > 1) return;
+    if (wantYear && yearM && Math.abs(parseInt(yearM[1], 10) - wantYear) > 6) return;
     entry.links.forEach(function (link) {
       if (["quark", "baidu", "115"].indexOf(link.pan) < 0) return;
       var key = panShareKey(link.pan, link.url);
@@ -4712,7 +4712,7 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.57：站点=" +
+    resources[0].description = "聚合诊断 v1.3.58：站点=" +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",") +
       "；等了" + waitRounds + "轮，候选网盘=" +
@@ -4722,7 +4722,7 @@ async function smdlDetailResources(settings, params) {
     return smdlWithVideoURL(resources);
   }
   if (failCodes.length > 1) {
-    var siteDiag = "聚合诊断 v1.3.57：站点=" +
+    var siteDiag = "聚合诊断 v1.3.58：站点=" +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",");
     return [smdlNoticeResource(
