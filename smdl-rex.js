@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.66",
+  version: "1.3.67",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3246,9 +3246,17 @@ async function baiduProbeDlink(dlink, cookie, bdclnd) {
   /* v1.3.65 四形态并行探活：旧版串行逐形态跟重定向，百度解析
      本就多步，串行探活常把整条百度候选拖过聚合等待窗口，
      结果百度线被静默丢弃（2026-12-20《嫁金钗》实证）。 */
-  var results = await Promise.all(forms.map(function (f) {
-    return baiduProbeOne(dlink, f);
-  }));
+  var results = [];
+  for (var fi = 0; fi < forms.length; fi++) {
+    results.push(await baiduProbeOne(dlink, forms[fi]));
+    if (results[fi].success) break;
+  }
+  while (results.length < forms.length) {
+    var f0 = forms[results.length];
+    results.push({ key: f0.key, label: f0.label, headers: f0.headers || {},
+      status: "跳过", trail: ["跳过"], finalUrl: dlink, followed: false,
+      errBody: "", success: false });
+  }
   /* 最完整成功形态优先：全头 > UA+Referer > UA > 裸 */
   var best = null;
   for (var j = results.length - 1; j >= 0; j--) {
@@ -3335,7 +3343,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.66；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.67；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4807,7 +4815,7 @@ async function smdlDetailResources(settings, params) {
   }).join(",") + (pendingStage ? "（" + pendingStage + "）" : "");
   var candByPan = {};
   candidates.forEach(function (c) { candByPan[c.link.name] = (candByPan[c.link.name] || 0) + 1; });
-  var diagHead = "聚合诊断 v1.3.66：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
+  var diagHead = "聚合诊断 v1.3.67：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
     "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") +
     "；候选" + Object.keys(candByPan).map(function (pn) { return pn + candByPan[pn]; }).join("/") +
     (pendingNote ? "；" + pendingNote : "") + "；站点=";
