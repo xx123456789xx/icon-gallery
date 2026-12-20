@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.65",
+  version: "1.3.66",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3130,7 +3130,7 @@ async function baiduDlnaDlink(cookie, payload, bdclnd) {
     "；sekey形态=" + baiduEncForm(sekeyRaw) +
     (dlink ? "；dlink指纹=" + baiduDlinkFingerprint(dlink) : "");
   if (data.errno === 0 && dlink && /^https?:\/\//.test(dlink)) {
-    return { dlink: baiduNormalizeDlink(dlink), diag: diag };
+    return { dlink: baiduNormalizeDlink(dlink), rawDlink: dlink, diag: diag };
   }
   throw new Error("DLNA errno=" + smdlStr(data.errno) +
     (data.errmsg ? " " + smdlStr(data.errmsg) : "") +
@@ -3320,6 +3320,13 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
       url: dlink,
     };
   }
+  if (!probe.best && dlnaRes.rawDlink && dlnaRes.rawDlink !== dlink) {
+    try {
+      var rawProbe = await baiduProbeDlink(dlnaRes.rawDlink, cookie, bdclnd);
+      probe.detail += "；原始形态：" + rawProbe.detail;
+      if (rawProbe.best) { probe = rawProbe; }
+    } catch (e) {}
+  }
   var baseUrl = /^https?:\/\//.test(smdlStr(probe.url)) ? probe.url : dlink;
   var chosenHeaders = probe.chosen.headers || {};
   var hasHeaders = Object.keys(chosenHeaders).length > 0;
@@ -3328,7 +3335,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.65；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.66；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4800,7 +4807,7 @@ async function smdlDetailResources(settings, params) {
   }).join(",") + (pendingStage ? "（" + pendingStage + "）" : "");
   var candByPan = {};
   candidates.forEach(function (c) { candByPan[c.link.name] = (candByPan[c.link.name] || 0) + 1; });
-  var diagHead = "聚合诊断 v1.3.65：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
+  var diagHead = "聚合诊断 v1.3.66：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
     "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") +
     "；候选" + Object.keys(candByPan).map(function (pn) { return pn + candByPan[pn]; }).join("/") +
     (pendingNote ? "；" + pendingNote : "") + "；站点=";
