@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.60",
+  version: "1.3.61",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -1866,6 +1866,19 @@ var PAN_SITE_HEADERS = {
 };
 var panBaseCache = {};
 
+/* 无定时器超时竞速：favicon 轮询等 promise，轮数耗完返回
+   {timeout:true}，防单个域名挂起拖死整站竞速 */
+async function smdlRaceWait(promise, rounds) {
+  var state = { done: false, value: null, error: null };
+  promise.then(function (v) { state.done = true; state.value = v; },
+    function (e) { state.done = true; state.error = e; });
+  for (var r = 0; r < (rounds || 30) && !state.done; r++) {
+    try { await Widget.http.get("https://www.baidu.com/favicon.ico?rw=" + r, { headers: {} }); } catch (e) {}
+  }
+  if (!state.done) return { timeout: true };
+  if (state.error) throw state.error;
+  return state.value;
+}
 async function panSiteFetch(siteKey, bases, path) {
   var paths = Array.isArray(path) ? path : [path];
   var order = bases.slice();
@@ -1895,7 +1908,7 @@ async function panSiteFetch(siteKey, bases, path) {
         throw new Error("页面无内容");
       });
     };
-    var raced = await new Promise(function (resolve) {
+    var racedRaw = new Promise(function (resolve) {
       var pending = order.length;
       var settled = false;
       order.forEach(function (base) {
@@ -1908,13 +1921,15 @@ async function panSiteFetch(siteKey, bases, path) {
         });
       });
     });
+    var raced = await smdlRaceWait(racedRaw, 25).catch(function () { return null; });
+    if (raced && raced.timeout) raced = null;
     if (raced) {
       panBaseCache[siteKey] = raced.base;
       return raced;
     }
     /* v1.3.47 直连全被防护拦时走公共代理兜底（corsproxy.link） */
     var proxyBases = order.slice(0, 2);
-    var proxyRaced = await new Promise(function (resolve) {
+    var proxyRaw = new Promise(function (resolve) {
       var pending = proxyBases.length;
       var settled = false;
       proxyBases.forEach(function (base) {
@@ -1934,6 +1949,8 @@ async function panSiteFetch(siteKey, bases, path) {
         });
       });
     });
+    var proxyRaced = await smdlRaceWait(proxyRaw, 25).catch(function () { return null; });
+    if (proxyRaced && proxyRaced.timeout) proxyRaced = null;
     if (proxyRaced) {
       panBaseCache[siteKey] = proxyRaced.base;
       return proxyRaced;
@@ -3274,7 +3291,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.60；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.61；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4724,7 +4741,7 @@ async function smdlDetailResources(settings, params) {
   /* 有可播的只给可播的；全播不了给可见占位说明原因，不抛错被吞。
      多条候选全失败时汇总每条失败短码，一眼看清试了几条、卡在哪 */
   if (resources.length) {
-    resources[0].description = "聚合诊断 v1.3.60：站点=" +
+    resources[0].description = "聚合诊断 v1.3.61：站点=" +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",") +
       "；等了" + waitRounds + "轮，候选网盘=" +
@@ -4734,7 +4751,7 @@ async function smdlDetailResources(settings, params) {
     return smdlWithVideoURL(resources);
   }
   if (failCodes.length > 1) {
-    var siteDiag = "聚合诊断 v1.3.60：站点=" +
+    var siteDiag = "聚合诊断 v1.3.61：站点=" +
       siteStates.map(function (st) { return st.name + (st.done ? st.items.length + "条" : "未回") + (st.error ? "(" + st.error.slice(0, 30) + ")" : ""); }).join(",") +
       "；候选=" + candidates.map(function (c) { return c.source + c.link.name + "《" + c.itemTitle.slice(0, 20) + "》"; }).join(",");
     return [smdlNoticeResource(
