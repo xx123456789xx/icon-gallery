@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.67",
+  version: "1.3.68",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3315,7 +3315,12 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
      全头通带全头，裸拉通主线不带头；均未通退回全头+原始dlink */
   var probe = null;
   smdlBaiduStage = "探活";
-  try { probe = await baiduProbeDlink(dlink, cookie, bdclnd); } catch (e) {}
+  /* v1.3.68 不探活：规范编码 dlink 直接出线，探活在圈X下403/挂起
+     反而拖死聚合；播放器拉流即验证 */
+  probe = { best: { label: "直出" }, chosen: { key: "full", label: "全头",
+    headers: baiduProbeForms(cookie, bdclnd)[3].headers, status: "直出" },
+    bare: { status: "直出" }, tag: "·直出", detail: "未探活直出",
+    note: "规范编码dlink直出", url: dlink };
   if (!probe) {
     var forms = baiduProbeForms(cookie, bdclnd);
     probe = {
@@ -3343,7 +3348,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.67；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.68；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -4815,7 +4820,7 @@ async function smdlDetailResources(settings, params) {
   }).join(",") + (pendingStage ? "（" + pendingStage + "）" : "");
   var candByPan = {};
   candidates.forEach(function (c) { candByPan[c.link.name] = (candByPan[c.link.name] || 0) + 1; });
-  var diagHead = "聚合诊断 v1.3.67：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
+  var diagHead = "聚合诊断 v1.3.68：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
     "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") +
     "；候选" + Object.keys(candByPan).map(function (pn) { return pn + candByPan[pn]; }).join("/") +
     (pendingNote ? "；" + pendingNote : "") + "；站点=";
