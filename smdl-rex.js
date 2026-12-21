@@ -217,7 +217,7 @@ WidgetMetadata = {
   description: "SMDL Rex 版：爱看 / 金牌 / 热播 / 懂片帝 / 豆瓣推荐 / CMS 采集 / 木偶 / 玩偶（网盘），点进模块可设置全局参数和网盘 Cookie。仅供个人实测。",
   author: "Darklessing (SMDL) / Rex 转换",
   site: "https://github.com/Darklessing/catvod",
-  version: "1.3.68",
+  version: "1.3.69",
   requiredVersion: "0.0.1",
   detailCacheDuration: 60,
   globalParams: [
@@ -3348,7 +3348,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   if (hasHeaders) mainHeaders["X-Forward-Skip-Redirect-Probe"] = "1";
   var mainUrl = panFileFragmentUrl(baseUrl, payload.name, "");
   var noProbeUrl = panFileFragmentUrl(baseUrl, payload.name, "smdl-no-probe");
-  var desc = "v1.3.68；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
+  var desc = "v1.3.69；" + dlnaDiag + "；" + probe.note + "；探活明细：" + probe.detail;
   var main = {
     name: "百度原画" + probe.tag,
     url: mainUrl,
@@ -3384,7 +3384,7 @@ async function baiduDlnaOriginal(cookie, share, payload, bdclnd) {
   ];
   /* 小文件诊断线：同分享最小视频文件同路取链，用主线选定形态
      探活一次，失败静默跳过 */
-  if (payload.smallFsid && smdlStr(payload.smallFsid) !== smdlStr(payload.fsid)) {
+  if (false && payload.smallFsid && smdlStr(payload.smallFsid) !== smdlStr(payload.fsid)) {
     try {
       var smallPayload = {};
       Object.keys(payload).forEach(function (k) { smallPayload[k] = payload[k]; });
@@ -4820,7 +4820,7 @@ async function smdlDetailResources(settings, params) {
   }).join(",") + (pendingStage ? "（" + pendingStage + "）" : "");
   var candByPan = {};
   candidates.forEach(function (c) { candByPan[c.link.name] = (candByPan[c.link.name] || 0) + 1; });
-  var diagHead = "聚合诊断 v1.3.68：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
+  var diagHead = "聚合诊断 v1.3.69：Cookie百度=" + (panCookieFor(settings, "baidu") ? "有" : "无") +
     "夸克=" + (panCookieFor(settings, "quark") ? "有" : "无") +
     "；候选" + Object.keys(candByPan).map(function (pn) { return pn + candByPan[pn]; }).join("/") +
     (pendingNote ? "；" + pendingNote : "") + "；站点=";
